@@ -1,0 +1,18 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+build/
+release/
+out/
+
+# env
+.env
+
+# logs
+*.log
+
+# database
+*.db
+*.sqlite
