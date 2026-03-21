@@ -39,12 +39,5 @@ export interface ExportConfig {
   numEssayEasy: number;
   numEssayMedium: number;
   numEssayHard: number;
-  lessonStart: string;
-  lessonEnd: string;
-  schoolName: string;
-  examName: string;
-  academicYear: string;
-  duration: string;
-  customHeader?: string;
-  customFooter?: string;
+  lessonRange: string;
 }

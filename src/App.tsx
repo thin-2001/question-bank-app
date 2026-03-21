@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { 
+import {
   Plus, Trash2, Edit3, Download, FileText, Layout, BookOpen, Search,
   Printer, Database, Upload, ChevronRight, Settings, Menu, X, Save, RotateCcw
 } from 'lucide-react';
@@ -26,7 +26,7 @@ const App: React.FC = () => {
   const [selectedGradeFilter, setSelectedGradeFilter] = useState<string | null>(null);
   const [filterDifficulty, setFilterDifficulty] = useState<string>('All');
   const [exportConfig, setExportConfig] = useState<ExportConfig | null>(null);
-  
+
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const refreshData = async () => {
@@ -35,32 +35,32 @@ const App: React.FC = () => {
   };
 
   useEffect(() => {
-  const initApp = async () => {
-    try {
-      // Kiểm tra electronAPI có tồn tại không
-      if (!window.electronAPI) {
-        console.error('electronAPI is not defined!');
-        alert('Lỗi: Không thể kết nối với hệ thống database. Vui lòng khởi động lại ứng dụng.');
+    const initApp = async () => {
+      try {
+        // Kiểm tra electronAPI có tồn tại không
+        if (!window.electronAPI) {
+          console.error('electronAPI is not defined!');
+          alert('Lỗi: Không thể kết nối với hệ thống database. Vui lòng khởi động lại ứng dụng.');
+          setLoading(false);
+          return;
+        }
+
+        console.log('electronAPI is available');
+        await db.init();
+        await refreshData();
+      } catch (err) {
+        console.error('Init error:', err);
+        alert('Lỗi khởi động: ' + err.message);
+      } finally {
         setLoading(false);
-        return;
       }
-      
-      console.log('electronAPI is available');
-      await db.init();
-      await refreshData();
-    } catch (err) {
-      console.error('Init error:', err);
-      alert('Lỗi khởi động: ' + err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-  initApp();
-}, []);
+    };
+    initApp();
+  }, []);
 
   const uniqueGrades = useMemo(() => {
     const grades = questions.map(q => q.grade);
-    return Array.from(new Set(grades)).sort((a: string, b: string) => a.localeCompare(b, undefined, {numeric: true}));
+    return Array.from(new Set(grades)).sort((a: string, b: string) => a.localeCompare(b, undefined, { numeric: true }));
   }, [questions]);
 
   const handleSaveQuestion = async (q: Question) => {
@@ -78,18 +78,23 @@ const App: React.FC = () => {
 
   const handleExport = (config: ExportConfig) => {
     setExportConfig(config);
-    setIsExportOpen(false);
+    // Don't close ExportModal immediately so it's there if preview is cancelled
     setIsPreviewOpen(true);
   };
 
-const handleBackup = async () => {
-  const ok = await db.backup();
-  if (ok) {
-    alert('Đã sao lưu database (.db)');
-  }
-};
+  const handleExported = () => {
+    setIsExportOpen(false);
+    setIsPreviewOpen(false);
+  };
 
-const handleRestoreClick = async () => {
+  const handleBackup = async () => {
+    const ok = await db.backup();
+    if (ok) {
+      alert('Đã sao lưu database (.db)');
+    }
+  };
+
+  const handleRestoreClick = async () => {
     const ok = await window.electronAPI.restoreMerge();
 
     if (ok) {
@@ -116,7 +121,7 @@ const handleRestoreClick = async () => {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3 font-black text-xl md:text-2xl tracking-tighter">
             <Database size={24} />
-            <span>CATECHISM QUESTION</span>
+            <span>CATECHISM QUESTIONS</span>
           </div>
           <button onClick={() => setIsSidebarOpen(false)} className="lg:hidden p-1 hover:bg-white/20 rounded-lg">
             <X size={20} />
@@ -124,18 +129,18 @@ const handleRestoreClick = async () => {
         </div>
         <p className="text-indigo-200 text-[10px] mt-2 font-bold uppercase tracking-widest">Lưu Trữ Câu Hỏi Giáo Lý</p>
       </div>
-      
+
       <nav className="flex-1 p-4 md:p-6 space-y-6 overflow-y-auto">
         <div>
           <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-4">Điều hướng</p>
-          <button 
+          <button
             onClick={() => { setSelectedGradeFilter(null); setIsSidebarOpen(false); }}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-bold transition-all mb-2 ${!selectedGradeFilter ? 'bg-indigo-50 text-indigo-700 shadow-sm' : 'text-slate-500 hover:bg-slate-50'}`}
           >
             <Layout size={18} />
             Tất cả câu hỏi
           </button>
-          <button 
+          <button
             onClick={() => { setIsBulkEditOpen(true); setIsSidebarOpen(false); }}
             className="w-full flex items-center gap-3 px-4 py-3 text-slate-500 hover:bg-amber-50 hover:text-amber-700 rounded-2xl font-bold transition-all mb-2"
           >
@@ -145,28 +150,10 @@ const handleRestoreClick = async () => {
         </div>
 
         <div>
-          <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-4">Dữ liệu hệ thống</p>
-          <button 
-            onClick={handleBackup}
-            className="w-full flex items-center gap-3 px-4 py-3 text-slate-500 hover:bg-slate-50 rounded-2xl font-bold transition-all mb-2"
-          >
-            <Save size={18} className="text-indigo-500" />
-            Sao lưu toàn bộ
-          </button>
-          <button 
-            onClick={handleRestoreClick}
-            className="w-full flex items-center gap-3 px-4 py-3 text-slate-500 hover:bg-slate-50 rounded-2xl font-bold transition-all mb-2"
-          >
-            <RotateCcw size={18} className="text-amber-500" />
-            Khôi phục dữ liệu
-          </button>
-        </div>
-
-        <div>
           <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-4">Lớp / Khối</p>
           <div className="space-y-1">
             {uniqueGrades.length > 0 ? uniqueGrades.map(grade => (
-              <button 
+              <button
                 key={grade}
                 onClick={() => { setSelectedGradeFilter(grade); setIsSidebarOpen(false); }}
                 className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl text-sm font-bold transition-all ${selectedGradeFilter === grade ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-600 hover:bg-slate-100'}`}
@@ -184,11 +171,29 @@ const handleRestoreClick = async () => {
             )}
           </div>
         </div>
+
+        <div>
+          <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-4 pt-4 border-t border-slate-100">Dữ liệu hệ thống</p>
+          <button
+            onClick={handleBackup}
+            className="w-full flex items-center gap-3 px-4 py-3 text-slate-500 hover:bg-slate-50 rounded-2xl font-bold transition-all mb-2 text-sm"
+          >
+            <Save size={16} className="text-indigo-500" />
+            Sao lưu toàn bộ
+          </button>
+          <button
+            onClick={handleRestoreClick}
+            className="w-full flex items-center gap-3 px-4 py-3 text-slate-500 hover:bg-slate-50 rounded-2xl font-bold transition-all mb-2 text-sm"
+          >
+            <RotateCcw size={16} className="text-amber-500" />
+            Khôi phục dữ liệu
+          </button>
+        </div>
       </nav>
 
-      <div className="p-4 md:p-6 border-t border-slate-100">
-        <button onClick={() => { setIsImportOpen(true); setIsSidebarOpen(false); }} className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-slate-800 text-white rounded-xl font-bold hover:bg-black transition-all shadow-lg">
-          <Upload size={18} />
+      <div className="p-3 md:p-4 border-t border-slate-100">
+        <button onClick={() => { setIsImportOpen(true); setIsSidebarOpen(false); }} className="w-full flex items-center justify-center gap-2 px-3 py-2.5 bg-slate-800 text-white rounded-lg font-bold hover:bg-black transition-all shadow-md text-sm">
+          <Upload size={16} />
           Nhập JSON (Gộp)
         </button>
       </div>
@@ -198,7 +203,7 @@ const handleRestoreClick = async () => {
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-slate-50 overflow-hidden h-screen">
       {isSidebarOpen && (
-        <div 
+        <div
           className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 lg:hidden"
           onClick={() => setIsSidebarOpen(false)}
         />
@@ -216,13 +221,13 @@ const handleRestoreClick = async () => {
             </button>
             <div>
               <h1 className="text-lg md:text-2xl font-black text-slate-800 tracking-tight flex items-center gap-2">
-                <BookOpen className="text-indigo-600 hidden xs:block" size={20} /> 
+                <BookOpen className="text-indigo-600 hidden xs:block" size={20} />
                 <span className="truncate">{selectedGradeFilter ? `Lớp ${selectedGradeFilter}` : 'Tất cả câu hỏi'}</span>
               </h1>
               <p className="text-[10px] md:text-xs text-slate-400 font-bold">Tìm thấy {filteredQuestions.length} kết quả</p>
             </div>
           </div>
-          
+
           <div className="flex gap-2 md:gap-4 w-full sm:w-auto">
             <button onClick={() => setIsExportOpen(true)} className="flex-1 sm:flex-none px-4 md:px-6 py-2.5 md:py-3 bg-slate-100 text-slate-700 rounded-xl md:rounded-2xl font-black hover:bg-slate-200 transition-all flex items-center justify-center gap-2 shadow-sm text-sm">
               <Printer size={16} className="hidden xs:block" /> Xuất đề
@@ -237,8 +242,8 @@ const handleRestoreClick = async () => {
           <div className="flex flex-col sm:flex-row gap-4 mb-6 md:mb-10">
             <div className="flex-1 relative group">
               <Search className="absolute left-4 md:left-5 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-indigo-600 transition-colors" size={20} />
-              <input 
-                type="text" 
+              <input
+                type="text"
                 placeholder="Tìm nội dung câu hỏi theo từ trong câu..."
                 className="w-full pl-12 md:pl-14 pr-6 py-3 md:py-4 rounded-xl md:rounded-[1.5rem] border border-slate-200 focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 bg-white shadow-sm font-medium transition-all text-sm md:text-base"
                 value={searchQuery}
@@ -254,11 +259,11 @@ const handleRestoreClick = async () => {
           <div className="grid grid-cols-1 gap-4 md:gap-6">
             {filteredQuestions.length > 0 ? (
               filteredQuestions.map(q => (
-                <QuestionCard 
-                  key={q.id} 
-                  question={q} 
-                  onEdit={(q) => { setEditingQuestion(q); setIsFormOpen(true); }} 
-                  onDelete={async (id) => { if(confirm('Xóa câu hỏi này?')) { await db.delete(id); refreshData(); } }} 
+                <QuestionCard
+                  key={q.id}
+                  question={q}
+                  onEdit={(q) => { setEditingQuestion(q); setIsFormOpen(true); }}
+                  onDelete={async (id) => { if (confirm('Xóa câu hỏi này?')) { await db.delete(id); refreshData(); } }}
                 />
               ))
             ) : (
@@ -272,14 +277,14 @@ const handleRestoreClick = async () => {
         </div>
       </main>
 
-      {isFormOpen && <QuestionForm question={editingQuestion} onSave={handleSaveQuestion} onClose={() => setIsFormOpen(false)} />}
+      {isFormOpen && <QuestionForm question={editingQuestion} allQuestions={questions} onSave={handleSaveQuestion} onClose={() => setIsFormOpen(false)} />}
       {isImportOpen && <ImportModal onImport={handleImport} onClose={() => setIsImportOpen(false)} />}
-  
+
       {isExportOpen && (<ExportModal allQuestions={questions} onExport={handleExport} onClose={() => setIsExportOpen(false)}
-  />
-)}
+      />
+      )}
       {isBulkEditOpen && <BulkEditModal allQuestions={questions} onSave={handleSaveQuestion} onClose={() => { setIsBulkEditOpen(false); refreshData(); }} />}
-      {isPreviewOpen && exportConfig && <ExamPreview allQuestions={questions} config={exportConfig} onClose={() => setIsPreviewOpen(false)} />}
+      {isPreviewOpen && exportConfig && <ExamPreview allQuestions={questions} config={exportConfig} onClose={() => setIsPreviewOpen(false)} onExport={handleExported} />}
     </div>
   );
 };

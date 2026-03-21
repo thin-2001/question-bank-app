@@ -9,17 +9,59 @@ interface ExamPreviewProps {
   onExport?: (config: ExportConfig) => void;  // Add this line
 }
 
-const ExamPreview: React.FC<ExamPreviewProps> = ({ allQuestions, config, onClose }) => {
+const ExamPreview: React.FC<ExamPreviewProps> = ({ allQuestions, config, onExport, onClose }) => {
   const [activeTab, setActiveTab] = useState<'exam' | 'answers'>('exam');
+  const [hasExported, setHasExported] = useState(false);
+
+  const uniqueLessonsForGrade = useMemo(() => {
+    if (!config.grades || config.grades.length === 0) return [];
+    const lessons = allQuestions.filter(q => config.grades.includes(q.grade)).map(q => q.lesson);
+    return Array.from(new Set(lessons)).sort((a, b) => a.localeCompare(b, undefined, {numeric: true}));
+  }, [allQuestions, config.grades]);
+
+  const parsedLessonRange = useMemo(() => {
+    const lessons = new Set<string>();
+    if (!config.lessonRange?.trim()) return lessons;
+
+    const parts = config.lessonRange.split(',');
+    for (const part of parts) {
+      if (part.includes('-')) {
+        const [startStr, endStr] = part.split('-');
+        const start = startStr?.trim();
+        const end = endStr?.trim();
+        
+        if (start && end) {
+          for (const l of uniqueLessonsForGrade) {
+            const cmpStart = l.localeCompare(start, undefined, {numeric: true});
+            const cmpEnd = l.localeCompare(end, undefined, {numeric: true});
+            if (cmpStart >= 0 && cmpEnd <= 0) {
+              lessons.add(l);
+            }
+          }
+        }
+      } else {
+        const val = part.trim();
+        if (val) lessons.add(val);
+      }
+    }
+    return lessons;
+  }, [config.lessonRange, uniqueLessonsForGrade]);
+
+  const handleCloseClick = () => {
+    if (hasExported && onExport) {
+      onExport(config);
+    } else {
+      onClose();
+    }
+  };
 
   const selectedQuestions = useMemo(() => {
     const filterPool = (type: QuestionType, difficulty: Difficulty) => {
       return allQuestions.filter(q => {
         const gradeMatch = config.grades.length === 0 || config.grades.includes(q.grade);
-        const lStart = parseInt(config.lessonStart) || 0;
-        const lEnd = parseInt(config.lessonEnd) || 999;
-        const qLesson = parseInt(q.lesson) || 0;
-        return q.type === type && q.difficulty === difficulty && gradeMatch && qLesson >= lStart && qLesson <= lEnd;
+        const qLesson = q.lesson.trim();
+        const lessonMatch = (!config.lessonRange || config.lessonRange.trim() === '') ? true : parsedLessonRange.has(qLesson);
+        return q.type === type && q.difficulty === difficulty && gradeMatch && lessonMatch;
       });
     };
 
@@ -68,8 +110,8 @@ const ExamPreview: React.FC<ExamPreviewProps> = ({ allQuestions, config, onClose
 
   // Logic sinh nội dung văn bản thuần túy (.txt)
   const generateTxtContent = (mode: 'exam' | 'answers') => {
-    let text = `${config.schoolName}\n${config.examName}\nNăm học: ${config.academicYear}\nThời gian: ${config.duration}\n\n`;
-    text += mode === 'exam' ? 'ĐỀ THI ĐỊNH KỲ\n' : 'ĐÁP ÁN & HƯỚNG DẪN CHẤM\n';
+    let text = mode === 'exam' ? 'ĐỀ THI ĐỊNH KỲ\n' : 'ĐÁP ÁN & HƯỚNG DẪN CHẤM\n';
+    text += `Lớp: ${config.grades.join(', ')} | Phạm vi bài: ${config.lessonRange || 'Tất cả'}\n`;
     text += '---------------------------------\n\n';
 
     if (mode === 'exam') {
@@ -110,16 +152,28 @@ const ExamPreview: React.FC<ExamPreviewProps> = ({ allQuestions, config, onClose
     return text;
   };
 
-  const handleDownloadAllTxt = () => {
+  const handleDownloadAllTxt = async () => {
     const timestamp = getTimestamp();
     const grade = getFileGradeLabel();
     const examText = generateTxtContent('exam');
     const answerText = generateTxtContent('answers');
     
-    downloadFile(examText, `DE_THI_${grade}_${timestamp}.txt`, 'text/plain');
-    setTimeout(() => {
-      downloadFile(answerText, `DAP_AN_${grade}_${timestamp}.txt`, 'text/plain');
-    }, 400);
+    if (window.electronAPI && window.electronAPI.saveExamFiles) {
+      const success = await window.electronAPI.saveExamFiles({
+        examFilename: `DE_THI_${grade}_${timestamp}.txt`,
+        examContent: examText,
+        ansFilename: `DAP_AN_${grade}_${timestamp}.txt`,
+        ansContent: answerText,
+        ext: 'txt'
+      });
+      if (success) setHasExported(true);
+    } else {
+      downloadFile(examText, `DE_THI_${grade}_${timestamp}.txt`, 'text/plain');
+      setTimeout(() => {
+        downloadFile(answerText, `DAP_AN_${grade}_${timestamp}.txt`, 'text/plain');
+        setHasExported(true);
+      }, 400);
+    }
   };
 
   // Logic sinh nội dung HTML cho Word (.doc)
@@ -145,20 +199,9 @@ const ExamPreview: React.FC<ExamPreviewProps> = ({ allQuestions, config, onClose
     const footer = "</body></html>";
 
     let body = `
-      <table class="exam-header">
-        <tr>
-          <td style="border:none; text-align:center; width:50%; font-weight:bold; text-transform:uppercase;">
-            ${config.schoolName}<br>${config.examName}<br>---
-          </td>
-          <td style="border:none; text-align:center; width:50%; font-weight:bold;">
-            CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM<br>Độc lập - Tự do - Hạnh phúc<br>---
-          </td>
-        </tr>
-      </table>
       <div class="exam-title">${mode === 'exam' ? 'ĐỀ THI ĐỊNH KỲ' : 'HƯỚNG DẪN CHẤM & ĐÁP ÁN'}</div>
       <div class="center" style="font-style:italic; margin-bottom: 20px;">
-        Năm học: ${config.academicYear} | Khối: ${config.grades.join(', ')}<br>
-        Thời gian làm bài: ${config.duration}
+        Lớp: ${config.grades.join(', ')} | Phạm vi bài: ${config.lessonRange || 'Tất cả'}
       </div>
     `;
 
@@ -188,10 +231,6 @@ const ExamPreview: React.FC<ExamPreviewProps> = ({ allQuestions, config, onClose
           body += `<div class="question"><b>Câu ${qIdx}:</b> ${q.content}</div>`;
           body += `<div style="height: 120px; border-bottom: 1px dashed #ccc; margin-bottom: 10px;"></div>`;
         });
-      }
-
-      if (config.customFooter) {
-        body += `<div style="text-align:center; font-weight:bold; font-style:italic; margin-top:30px;">${config.customFooter}</div>`;
       }
     } else {
       // Đáp án
@@ -225,19 +264,34 @@ const ExamPreview: React.FC<ExamPreviewProps> = ({ allQuestions, config, onClose
     return header + body + footer;
   };
 
-  const handleDownloadAllDoc = () => {
+  const handleDownloadAllDoc = async () => {
     const timestamp = getTimestamp();
     const grade = getFileGradeLabel();
     const examDoc = generateDocHtml('exam');
     const answerDoc = generateDocHtml('answers');
     
-    downloadFile(examDoc, `DE_THI_${grade}_${timestamp}.doc`, 'application/msword');
-    setTimeout(() => {
-      downloadFile(answerDoc, `DAP_AN_${grade}_${timestamp}.doc`, 'application/msword');
-    }, 400);
+    if (window.electronAPI && window.electronAPI.saveExamFiles) {
+      const success = await window.electronAPI.saveExamFiles({
+        examFilename: `DE_THI_${grade}_${timestamp}.doc`,
+        examContent: examDoc,
+        ansFilename: `DAP_AN_${grade}_${timestamp}.doc`,
+        ansContent: answerDoc,
+        ext: 'doc'
+      });
+      if (success) setHasExported(true);
+    } else {
+      downloadFile(examDoc, `DE_THI_${grade}_${timestamp}.doc`, 'application/msword');
+      setTimeout(() => {
+        downloadFile(answerDoc, `DAP_AN_${grade}_${timestamp}.doc`, 'application/msword');
+        setHasExported(true);
+      }, 400);
+    }
   };
 
-  const handlePrint = () => window.print();
+  const handlePrint = () => {
+    window.print();
+    setHasExported(true);
+  };
 
   return (
     <div className="fixed inset-0 z-[100] bg-white flex flex-col no-print-modal">
@@ -263,7 +317,7 @@ const ExamPreview: React.FC<ExamPreviewProps> = ({ allQuestions, config, onClose
           <button onClick={handlePrint} className="flex items-center gap-2 px-4 md:px-6 py-2 bg-indigo-600 text-white font-black rounded-xl hover:bg-indigo-500 text-xs md:text-sm shadow-lg shadow-indigo-900/20">
             <Printer size={16} /> <span className="hidden xs:inline">In ngay</span>
           </button>
-          <button onClick={onClose} className="p-2 hover:bg-slate-700 rounded-full transition-colors"><X size={20} /></button>
+          <button onClick={handleCloseClick} className="p-2 hover:bg-slate-700 rounded-full transition-colors"><X size={20} /></button>
         </div>
       </div>
 
@@ -274,24 +328,11 @@ const ExamPreview: React.FC<ExamPreviewProps> = ({ allQuestions, config, onClose
             className="bg-white w-[210mm] p-8 md:p-12 shadow-2xl print:shadow-none print:w-full min-h-[297mm] flex flex-col" 
             style={{ fontFamily: "'Times New Roman', Times, serif" }}
           >
-            {/* Header */}
-            <div className="grid grid-cols-2 gap-4 mb-8 text-center text-[11pt] border-b border-black pb-4">
-              <div className="font-bold uppercase">
-                <p>{config.schoolName}</p>
-                <p className="mt-1">{config.examName}</p>
-                <div className="w-16 h-[0.5px] bg-black mx-auto mt-2"></div>
-              </div>
-              <div className="font-bold">
-                <p className="uppercase text-[10pt]">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</p>
-                <p className="mt-1 text-[9pt]">Độc lập - Tự do - Hạnh phúc</p>
-                <div className="w-20 h-[0.5px] bg-black mx-auto mt-2"></div>
-              </div>
-            </div>
-
-            <div className="text-center mb-6">
+            {/* Header Simplified */}
+            <div className="text-center mb-6 pb-4 border-b border-black">
               <h1 className="text-xl font-black uppercase tracking-widest">{activeTab === 'exam' ? 'ĐỀ THI ĐỊNH KỲ' : 'HƯỚNG DẪN CHẤM & ĐÁP ÁN'}</h1>
-              <p className="mt-1 font-bold italic text-[10pt]">Năm học: {config.academicYear} | LỚP: {config.grades.join(', ')}</p>
-              <p className="font-bold italic text-[10pt]">Thời gian làm bài: {config.duration}</p>
+              <p className="mt-2 font-bold text-[11pt]">Lớp: {config.grades.join(', ')}</p>
+              <p className="font-bold text-[11pt]">Phạm vi bài: {config.lessonRange || 'Tất cả'}</p>
             </div>
 
             <div className="flex-1 text-[11pt] leading-relaxed">
@@ -385,10 +426,8 @@ const ExamPreview: React.FC<ExamPreviewProps> = ({ allQuestions, config, onClose
               )}
             </div>
 
-            <div className="mt-8 text-center pt-8 border-t border-slate-100">
-              {activeTab === 'exam' && config.customFooter && <p className="font-bold italic text-[10pt] mb-6">{config.customFooter}</p>}
-              <p className="font-bold uppercase tracking-[0.5em] text-slate-300 text-[10pt]">--- HẾT ---</p>
-            </div>
+            {/* Strip Footer for Preview */}
+            <div className="mt-8 pt-8 text-center" />
           </div>
         </div>
       </div>

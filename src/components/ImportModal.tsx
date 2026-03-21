@@ -46,14 +46,30 @@ const ImportModal: React.FC<ImportModalProps> = ({ onImport, onClose }) => {
           <div className="bg-amber-50 border border-amber-200 p-4 rounded-2xl flex gap-3 text-amber-800 text-sm">
             <AlertCircle className="flex-shrink-0" size={20} />
             <div>
-              <p className="font-bold">Hướng dẫn:</p>
-              <p>Dán dữ liệu dưới dạng danh sách đối tượng JSON. Mỗi đối tượng cần có các trường: <code>content</code>, <code>type</code>, <code>difficulty</code>, <code>grade</code>, <code>lesson</code>.</p>
+              <p className="font-bold">Hướng dẫn cấu trúc JSON chuẩn:</p>
+              <pre className="mt-2 text-[10px] bg-amber-100/50 p-2 rounded-lg overflow-x-auto whitespace-pre font-mono text-amber-900 border border-amber-200">
+{`[
+  {
+    "type": "Trắc nghiệm",     // Hoặc "Tự luận"
+    "difficulty": "Dễ",        // "Dễ", "Trung bình", "Khó"
+    "grade": "10",             // VD: "10"
+    "lesson": "1",             // VD: "1" hoặc "1A"
+    "source": "SGK",           // Nguồn tài liệu
+    "content": "Nội dung...",  // Câu hỏi
+    "choices": [               // Bắt buộc nếu là Trắc nghiệm
+      { "id": "1", "text": "ĐA A" },
+      { "id": "2", "text": "ĐA B" }
+    ],
+    "correctAnswer": "1"       // Trùng với id của đáp án, hoặc nội dung nếu là Tự luận
+  }
+]`}
+              </pre>
             </div>
           </div>
 
           <textarea 
-            className="w-full h-64 p-4 rounded-2xl border border-slate-200 font-mono text-sm outline-none focus:border-indigo-500 bg-slate-50"
-            placeholder='[{"content": "Câu hỏi 1", "type": "Trắc nghiệm", "choices": [{"id": "1", "text": "A"}, ...], "correctAnswer": "1"}]'
+            className="w-full h-48 p-4 rounded-2xl border border-slate-200 font-mono text-xs outline-none focus:border-indigo-500 bg-slate-50"
+            placeholder="Dán dữ liệu JSON vào đây..."
             value={importData}
             onChange={(e) => {setImportData(e.target.value); setError(null);}}
           />

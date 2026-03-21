@@ -26,6 +26,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   clearAll: () => {
     console.log('Calling clearAll'); // Debug
     return ipcRenderer.invoke('db:clearAll');
+  },
+  saveExamFiles: (data) => {
+    return ipcRenderer.invoke('app:saveExamFiles', data);
   }
 });
 

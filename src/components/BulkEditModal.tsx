@@ -35,6 +35,12 @@ const BulkEditModal: React.FC<BulkEditModalProps> = ({ allQuestions, onSave, onC
       return;
     }
 
+    filtered.sort((a, b) => {
+      const cmp = a.lesson.localeCompare(b.lesson, undefined, {numeric: true});
+      if (cmp !== 0) return cmp;
+      return a.createdAt - b.createdAt;
+    });
+
     setEditingQuestions(JSON.parse(JSON.stringify(filtered))); // Deep copy for editing
     setCurrentIndex(0);
     setIsEditing(true);
@@ -163,7 +169,7 @@ const BulkEditModal: React.FC<BulkEditModalProps> = ({ allQuestions, onSave, onC
             <div className="space-y-1">
               <label className="text-[10px] font-black text-slate-400 uppercase">Bài học</label>
               <input 
-                type="number"
+                type="text"
                 value={currentQ.lesson}
                 onChange={e => updateField('lesson', e.target.value)}
                 className="w-full px-3 py-2 rounded-lg border border-slate-200 font-bold text-sm outline-none focus:border-indigo-500"

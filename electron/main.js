@@ -132,6 +132,29 @@ app.whenReady().then(() => {
     }
   });
 
+  ipcMain.handle('app:saveExamFiles', async (event, data) => {
+    const { examFilename, examContent, ansFilename, ansContent, ext } = data;
+    const fs = require('fs');
+    const { canceled, filePath } = await dialog.showSaveDialog({
+      title: "Lưu Đề thi & Đáp án",
+      defaultPath: examFilename,
+      filters: [{ name: ext === 'doc' ? "Word Document" : "Text Document", extensions: [ext] }]
+    });
+
+    if (canceled || !filePath) return false;
+
+    try {
+      fs.writeFileSync(filePath, examContent);
+      const dir = Object.keys(path).length > 0 ? path.dirname(filePath) : require('path').dirname(filePath);
+      const ansPath = require('path').join(dir, ansFilename);
+      fs.writeFileSync(ansPath, ansContent);
+      return true;
+    } catch (e) {
+      console.error(e);
+      return false;
+    }
+  });
+
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
       createWindow();

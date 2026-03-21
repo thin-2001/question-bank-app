@@ -9,6 +9,7 @@ declare global {
       backup: () => Promise<string>;
       restoreMerge: () => Promise<boolean | null>; //mới thêm đoạn này
       clearAll: () => Promise<void>;
+      saveExamFiles?: (data: any) => Promise<boolean>;
     };
   }
 }
@@ -63,11 +64,11 @@ export class DatabaseService {
       throw error;
     }
   }
-  
+
   //đang lỗi ở đây
   async restoreMerge() {
-  return window.electronAPI.restoreMerge();
-}
+    return window.electronAPI.restoreMerge();
+  }
 }
 
 

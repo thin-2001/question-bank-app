@@ -10,80 +10,117 @@ interface ExportModalProps {
 }
 
 const ExportModal: React.FC<ExportModalProps> = ({ allQuestions, onExport, onClose }) => {
-  const [selectedGrades, setSelectedGrades] = useState<string[]>([]);
+  const [selectedGrade, setSelectedGrade] = useState<string>('');
   const [numMcqEasy, setNumMcqEasy] = useState(0);
   const [numMcqMedium, setNumMcqMedium] = useState(0);
   const [numMcqHard, setNumMcqHard] = useState(0);
   const [numEssayEasy, setNumEssayEasy] = useState(0);
   const [numEssayMedium, setNumEssayMedium] = useState(0);
   const [numEssayHard, setNumEssayHard] = useState(0);
-  const [lessonStart, setLessonStart] = useState('1');
-  const [lessonEnd, setLessonEnd] = useState('999');
+  const [lessonRange, setLessonRange] = useState('');
   const [shuffleChoices, setShuffleChoices] = useState(true);
-  const [schoolName, setSchoolName] = useState('GIÁO PHẬN VINH');
-  const [examName, setExamName] = useState('ĐỀ KIỂM TRA');
-  const [academicYear, setAcademicYear] = useState('');
-  const [duration, setDuration] = useState('45 phút');
-  const [customFooter, setCustomFooter] = useState('Chúc các em làm bài tốt!');
 
   const uniqueGrades = useMemo(() => {
     const grades = allQuestions.map(q => q.grade);
     return Array.from(new Set(grades)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   }, [allQuestions]);
 
-  const handleGradeToggle = (grade: string) => {
-    setSelectedGrades(prev => 
-      prev.includes(grade) ? prev.filter(g => g !== grade) : [...prev, grade]
-    );
-  };
+  const lessonRangeLabel = useMemo(() => {
+    if (!selectedGrade) return '';
+    const lessons = allQuestions.filter(q => q.grade === selectedGrade).map(q => q.lesson);
+    if (lessons.length === 0) return '(Chưa có bài nào)';
+    
+    const sorted = Array.from(new Set(lessons)).sort((a, b) => a.localeCompare(b, undefined, {numeric: true}));
+    const first = sorted[0];
+    const last = sorted[sorted.length - 1];
+    
+    if (first === last) return `(Đang có bài ${first})`;
+    return `(Đang có từ bài ${first} đến bài ${last})`;
+  }, [allQuestions, selectedGrade]);
+
+  const uniqueLessonsForGrade = useMemo(() => {
+    if (!selectedGrade) return [];
+    const lessons = allQuestions.filter(q => q.grade === selectedGrade).map(q => q.lesson);
+    return Array.from(new Set(lessons)).sort((a, b) => a.localeCompare(b, undefined, {numeric: true}));
+  }, [allQuestions, selectedGrade]);
+
+  const parsedLessonRange = useMemo(() => {
+    const lessons = new Set<string>();
+    if (!lessonRange.trim()) return lessons;
+
+    const parts = lessonRange.split(',');
+    for (const part of parts) {
+      if (part.includes('-')) {
+        const [startStr, endStr] = part.split('-');
+        const start = startStr?.trim();
+        const end = endStr?.trim();
+        
+        if (start && end) {
+          for (const l of uniqueLessonsForGrade) {
+            const cmpStart = l.localeCompare(start, undefined, {numeric: true});
+            const cmpEnd = l.localeCompare(end, undefined, {numeric: true});
+            if (cmpStart >= 0 && cmpEnd <= 0) {
+              lessons.add(l);
+            }
+          }
+        }
+      } else {
+        const val = part.trim();
+        if (val) lessons.add(val);
+      }
+    }
+    return lessons;
+  }, [lessonRange, uniqueLessonsForGrade]);
 
   const availableQuestions = useMemo(() => {
     const filterByGradeAndLesson = (q: Question) => {
-      const gradeMatch = selectedGrades.length === 0 || selectedGrades.includes(q.grade);
-      const lStart = parseInt(lessonStart) || 0;
-      const lEnd = parseInt(lessonEnd) || 999;
-      const qLesson = parseInt(q.lesson) || 0;
-      return gradeMatch && qLesson >= lStart && qLesson <= lEnd;
+      if (!selectedGrade) return false;
+      const gradeMatch = q.grade === selectedGrade;
+      const qLesson = q.lesson.trim();
+
+      const lessonMatch = lessonRange.trim() === '' ? true : parsedLessonRange.has(qLesson);
+
+      return gradeMatch && lessonMatch;
     };
 
-    const mcqEasy = allQuestions.filter(q => 
-      q.type === QuestionType.MULTIPLE_CHOICE && 
-      q.difficulty === Difficulty.EASY && 
+    const mcqEasy = allQuestions.filter(q =>
+      q.type === QuestionType.MULTIPLE_CHOICE &&
+      q.difficulty === Difficulty.EASY &&
       filterByGradeAndLesson(q)
     ).length;
 
-    const mcqMedium = allQuestions.filter(q => 
-      q.type === QuestionType.MULTIPLE_CHOICE && 
-      q.difficulty === Difficulty.MEDIUM && 
+    const mcqMedium = allQuestions.filter(q =>
+      q.type === QuestionType.MULTIPLE_CHOICE &&
+      q.difficulty === Difficulty.MEDIUM &&
       filterByGradeAndLesson(q)
     ).length;
 
-    const mcqHard = allQuestions.filter(q => 
-      q.type === QuestionType.MULTIPLE_CHOICE && 
-      q.difficulty === Difficulty.HARD && 
+    const mcqHard = allQuestions.filter(q =>
+      q.type === QuestionType.MULTIPLE_CHOICE &&
+      q.difficulty === Difficulty.HARD &&
       filterByGradeAndLesson(q)
     ).length;
 
-    const essayEasy = allQuestions.filter(q => 
-      q.type === QuestionType.ESSAY && 
-      q.difficulty === Difficulty.EASY && 
+    const essayEasy = allQuestions.filter(q =>
+      q.type === QuestionType.ESSAY &&
+      q.difficulty === Difficulty.EASY &&
       filterByGradeAndLesson(q)
     ).length;
 
-    const essayMedium = allQuestions.filter(q => 
-      q.type === QuestionType.ESSAY && 
-      q.difficulty === Difficulty.MEDIUM && 
+    const essayMedium = allQuestions.filter(q =>
+      q.type === QuestionType.ESSAY &&
+      q.difficulty === Difficulty.MEDIUM &&
       filterByGradeAndLesson(q)
     ).length;
 
-    const essayHard = allQuestions.filter(q => 
-      q.type === QuestionType.ESSAY && 
-      q.difficulty === Difficulty.HARD && 
+    const essayHard = allQuestions.filter(q =>
+      q.type === QuestionType.ESSAY &&
+      q.difficulty === Difficulty.HARD &&
       filterByGradeAndLesson(q)
     ).length;
 
     return { mcqEasy, mcqMedium, mcqHard, essayEasy, essayMedium, essayHard };
-  }, [allQuestions, selectedGrades, lessonStart, lessonEnd]);
+  }, [allQuestions, selectedGrade, lessonRange, parsedLessonRange]);
 
   const handleExport = () => {
     const config: ExportConfig = {
@@ -91,20 +128,14 @@ const ExportModal: React.FC<ExportModalProps> = ({ allQuestions, onExport, onClo
       types: Object.values(QuestionType),
       shuffleChoices,
       includeSources: true,
-      grades: selectedGrades,
+      grades: selectedGrade ? [selectedGrade] : [],
       numMcqEasy,
       numMcqMedium,
       numMcqHard,
       numEssayEasy,
       numEssayMedium,
       numEssayHard,
-      lessonStart,
-      lessonEnd,
-      schoolName,
-      examName,
-      academicYear,
-      duration,
-      customFooter
+      lessonRange
     };
 
     onExport(config);
@@ -126,105 +157,39 @@ const ExportModal: React.FC<ExportModalProps> = ({ allQuestions, onExport, onClo
         </div>
 
         <div className="p-8 max-h-[70vh] overflow-y-auto space-y-6">
-          {/* Thông tin đề thi */}
-          <div className="space-y-4">
-            <h3 className="text-sm font-black text-slate-700 uppercase tracking-wider">Thông tin đề thi</h3>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="text-xs font-bold text-slate-600 mb-1 block">Tên trường</label>
-                <input 
-                  value={schoolName}
-                  onChange={e => setSchoolName(e.target.value)}
-                  className="w-full px-4 py-2 rounded-xl border border-slate-200 outline-none focus:border-indigo-500 text-sm"
-                  placeholder="GIÁO PHẬN VINH"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-bold text-slate-600 mb-1 block">Tên kỳ thi</label>
-                <input 
-                  value={examName}
-                  onChange={e => setExamName(e.target.value)}
-                  className="w-full px-4 py-2 rounded-xl border border-slate-200 outline-none focus:border-indigo-500 text-sm"
-                  placeholder="GIÁO XỨ "
-                />
-              </div>
-              <div>
-                <label className="text-xs font-bold text-slate-600 mb-1 block">Năm học</label>
-                <input 
-                  value={academicYear}
-                  onChange={e => setAcademicYear(e.target.value)}
-                  className="w-full px-4 py-2 rounded-xl border border-slate-200 outline-none focus:border-indigo-500 text-sm"
-                  placeholder="NHẬP NĂM HỌC"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-bold text-slate-600 mb-1 block">Thời gian</label>
-                <input 
-                  value={duration}
-                  onChange={e => setDuration(e.target.value)}
-                  className="w-full px-4 py-2 rounded-xl border border-slate-200 outline-none focus:border-indigo-500 text-sm"
-                  placeholder="45 phút"
-                />
-              </div>
-            </div>
-            <div>
-              <label className="text-xs font-bold text-slate-600 mb-1 block">Lời chúc (Footer)</label>
-              <input 
-                value={customFooter}
-                onChange={e => setCustomFooter(e.target.value)}
-                className="w-full px-4 py-2 rounded-xl border border-slate-200 outline-none focus:border-indigo-500 text-sm"
-                placeholder="Chúc các em làm bài tốt!"
-              />
-            </div>
-          </div>
-
           {/* Chọn lớp */}
           <div className="space-y-3">
             <h3 className="text-sm font-black text-slate-700 uppercase tracking-wider">Chọn lớp/khối</h3>
-            <div className="flex flex-wrap gap-2">
+            <select
+              value={selectedGrade}
+              onChange={e => setSelectedGrade(e.target.value)}
+              className="w-full px-4 py-3 rounded-xl border border-slate-200 outline-none focus:border-indigo-500 font-bold text-sm bg-white"
+            >
+              <option value="" disabled>-- Chọn một lớp --</option>
               {uniqueGrades.map(grade => (
-                <button
-                  key={grade}
-                  onClick={() => handleGradeToggle(grade)}
-                  className={`px-4 py-2 rounded-xl font-bold text-sm transition-all ${
-                    selectedGrades.includes(grade)
-                      ? 'bg-indigo-600 text-white shadow-lg'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                  }`}
-                >
-                  Lớp {grade}
-                </button>
+                <option key={grade} value={grade}>Lớp {grade}</option>
               ))}
-              {uniqueGrades.length === 0 && (
-                <p className="text-sm text-slate-400 italic">Chưa có dữ liệu lớp</p>
-              )}
-            </div>
+            </select>
+            {uniqueGrades.length === 0 && (
+              <p className="text-sm text-slate-400 italic mt-1">Chưa có dữ liệu lớp</p>
+            )}
           </div>
 
           {/* Phạm vi bài học */}
           <div className="space-y-3">
-            <h3 className="text-sm font-black text-slate-700 uppercase tracking-wider">Phạm vi bài học</h3>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="text-xs font-bold text-slate-600 mb-1 block">Từ bài</label>
-                <input 
-                  type="number"
-                  value={lessonStart}
-                  onChange={e => setLessonStart(e.target.value)}
-                  className="w-full px-4 py-2 rounded-xl border border-slate-200 outline-none focus:border-indigo-500 text-sm"
-                  min="1"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-bold text-slate-600 mb-1 block">Đến bài</label>
-                <input 
-                  type="number"
-                  value={lessonEnd}
-                  onChange={e => setLessonEnd(e.target.value)}
-                  className="w-full px-4 py-2 rounded-xl border border-slate-200 outline-none focus:border-indigo-500 text-sm"
-                  min="1"
-                />
-              </div>
+            <div className="flex items-center gap-2">
+              <h3 className="text-sm font-black text-slate-700 uppercase tracking-wider">Phạm vi bài học</h3>
+              {selectedGrade && <span className="text-xs font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">{lessonRangeLabel}</span>}
+            </div>
+            <div>
+              <input
+                type="text"
+                value={lessonRange}
+                onChange={e => setLessonRange(e.target.value)}
+                disabled={!selectedGrade}
+                className="w-full px-4 py-3 rounded-xl border border-slate-200 outline-none focus:border-indigo-500 text-sm font-medium disabled:bg-slate-50 disabled:text-slate-400"
+                placeholder="VD: 1-5 Hoặc 1, 3, 5 (Để trống để chọn tất cả các bài trong lớp)"
+              />
             </div>
           </div>
 
@@ -238,7 +203,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ allQuestions, onExport, onClo
                 <label className="text-xs font-bold text-green-600 mb-1 block">
                   Dễ (có {availableQuestions.mcqEasy})
                 </label>
-                <input 
+                <input
                   type="number"
                   value={numMcqEasy}
                   onChange={e => setNumMcqEasy(Math.min(parseInt(e.target.value) || 0, availableQuestions.mcqEasy))}
@@ -251,7 +216,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ allQuestions, onExport, onClo
                 <label className="text-xs font-bold text-amber-600 mb-1 block">
                   Trung bình (có {availableQuestions.mcqMedium})
                 </label>
-                <input 
+                <input
                   type="number"
                   value={numMcqMedium}
                   onChange={e => setNumMcqMedium(Math.min(parseInt(e.target.value) || 0, availableQuestions.mcqMedium))}
@@ -264,7 +229,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ allQuestions, onExport, onClo
                 <label className="text-xs font-bold text-rose-600 mb-1 block">
                   Khó (có {availableQuestions.mcqHard})
                 </label>
-                <input 
+                <input
                   type="number"
                   value={numMcqHard}
                   onChange={e => setNumMcqHard(Math.min(parseInt(e.target.value) || 0, availableQuestions.mcqHard))}
@@ -286,7 +251,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ allQuestions, onExport, onClo
                 <label className="text-xs font-bold text-green-600 mb-1 block">
                   Dễ (có {availableQuestions.essayEasy})
                 </label>
-                <input 
+                <input
                   type="number"
                   value={numEssayEasy}
                   onChange={e => setNumEssayEasy(Math.min(parseInt(e.target.value) || 0, availableQuestions.essayEasy))}
@@ -299,7 +264,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ allQuestions, onExport, onClo
                 <label className="text-xs font-bold text-amber-600 mb-1 block">
                   Trung bình (có {availableQuestions.essayMedium})
                 </label>
-                <input 
+                <input
                   type="number"
                   value={numEssayMedium}
                   onChange={e => setNumEssayMedium(Math.min(parseInt(e.target.value) || 0, availableQuestions.essayMedium))}
@@ -312,7 +277,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ allQuestions, onExport, onClo
                 <label className="text-xs font-bold text-rose-600 mb-1 block">
                   Khó (có {availableQuestions.essayHard})
                 </label>
-                <input 
+                <input
                   type="number"
                   value={numEssayHard}
                   onChange={e => setNumEssayHard(Math.min(parseInt(e.target.value) || 0, availableQuestions.essayHard))}
@@ -328,7 +293,7 @@ const ExportModal: React.FC<ExportModalProps> = ({ allQuestions, onExport, onClo
           <div className="space-y-3">
             <h3 className="text-sm font-black text-slate-700 uppercase tracking-wider">Tùy chọn</h3>
             <label className="flex items-center gap-3 cursor-pointer">
-              <input 
+              <input
                 type="checkbox"
                 checked={shuffleChoices}
                 onChange={e => setShuffleChoices(e.target.checked)}
@@ -354,13 +319,13 @@ const ExportModal: React.FC<ExportModalProps> = ({ allQuestions, onExport, onClo
         </div>
 
         <div className="px-8 py-6 bg-slate-50 border-t border-slate-100 flex gap-4">
-          <button 
+          <button
             onClick={onClose}
             className="flex-1 py-4 font-bold text-slate-500 hover:bg-slate-100 rounded-2xl transition-all"
           >
             Hủy
           </button>
-          <button 
+          <button
             onClick={handleExport}
             disabled={totalQuestions === 0}
             className="flex-[2] py-4 bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-black rounded-2xl hover:from-indigo-700 hover:to-purple-700 shadow-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
